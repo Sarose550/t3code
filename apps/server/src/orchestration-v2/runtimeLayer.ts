@@ -1,3 +1,4 @@
+import * as AntigravityCliLiveSync from "./AntigravityCliLiveSync.ts";
 import * as WorktreeBranchSync from "./WorktreeBranchSync.ts";
 import * as GuestShareService from "../guest/GuestShareService.ts";
 import * as UsageLimitRecoveryWorker from "./UsageLimitRecoveryWorker.ts";
@@ -448,6 +449,17 @@ export const layerScheduledTask = layerScheduledTaskProvided.pipe(Layer.provide(
 export const layerProduction = Layer.mergeAll(
   layerCommandReceiptStoreProvided,
   WorktreeBranchSync.layer.pipe(Layer.provide(layerThreadManagementProvided)),
+  AntigravityCliLiveSync.layer.pipe(
+    Layer.provide(
+      Layer.mergeAll(
+        layerEventSink,
+        layerOrchestratorProvided,
+        ProjectStore.layer,
+        IdAllocator.layer,
+        ThreadCommandExecutor.layer,
+      ),
+    ),
+  ),
   layerCore,
   layerManagedProjectFoldersProvided,
   layerThreadLaunchProvided,

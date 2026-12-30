@@ -105,6 +105,7 @@ import {
 import { DeferringFailedCheck } from "@t3tools/provider-core/server/managedProvider";
 import { withInstanceIdentity } from "@t3tools/provider-core/server/instanceIdentity";
 import { readProviderStatusCache, resolveProviderStatusCachePath } from "../providerStatusCache.ts";
+import { resolveAntigravityCliDataDir } from "../antigravityDaemonClient.ts";
 import { discoverAntigravitySkills, resolveAntigravityUserHome } from "./AntigravitySkills.ts";
 
 const DRIVER = ProviderDriverKind.make("antigravity");
@@ -1212,6 +1213,8 @@ export const AntigravityDriver: ProviderDriver<
         (snapshot) => snapshot.slashCommands?.some((command) => command.name === "goal") === true,
       ),
     );
+    const useLiveCliDaemon =
+      settings.authMethod === "oauth-personal" && settings.liveCliSync !== false;
     const orchestrationAdapter = yield* makeLazyProviderAdapter({
       instanceId,
       driver: DRIVER,
@@ -1220,24 +1223,44 @@ export const AntigravityDriver: ProviderDriver<
         supportsNativeGoals.pipe(
           Effect.map((nativeGoals) => ({
             ...AntigravityProviderCapabilities,
-            turns: {
-              ...AntigravityProviderCapabilities.turns,
-              supportsNativeGoals: nativeGoals,
-            },
+            ...(useLiveCliDaemon
+              ? {
+                  threads: {
+                    ...AntigravityProviderCapabilities.threads,
+                    canReadThreadSnapshot: true,
+                  },
+                  turns: {
+                    ...AntigravityProviderCapabilities.turns,
+                    supportsNativeGoals: nativeGoals,
+                    supportsActiveSteering: true,
+                  },
+                  checkpointing: {
+                    ...AntigravityProviderCapabilities.checkpointing,
+                    providerCanReadConversationSnapshot: true,
+                  },
+                }
+              : {
+                  turns: {
+                    ...AntigravityProviderCapabilities.turns,
+                    supportsNativeGoals: nativeGoals,
+                  },
+                }),
           })),
         ),
       planSelectionTransition: (transition) => Effect.succeed(acpSelectionTransition(transition)),
       loadModule: () =>
         Promise.all([
           import("../../orchestration-v2/Adapters/AntigravityAdapter.ts"),
+          import("../../orchestration-v2/Adapters/AntigravityDaemonAdapter.ts"),
           import("@t3tools/provider-acp/server/nativeLogging"),
         ]),
       create: Effect.fn("AntigravityDriver.createAdapter")(function* ([
         { makeAntigravityAdapter },
+        { makeHybridAntigravityAdapter },
         { makeAcpNativeLoggerFactory },
       ]) {
         const makeNativeLogger = yield* makeAcpNativeLoggerFactory();
-        return yield* makeAntigravityAdapter({
+        const acpAdapter = yield* makeAntigravityAdapter({
           instanceId,
           selfInvocation,
           environment: processEnvironment,
@@ -1266,6 +1289,21 @@ export const AntigravityDriver: ProviderDriver<
               provider: DRIVER,
               threadId,
             }),
+        });
+        if (!useLiveCliDaemon) {
+          return acpAdapter;
+        }
+        return yield* makeHybridAntigravityAdapter({
+          instanceId,
+          useLiveCliDaemon: true,
+          acpAdapter,
+          profileDirectory,
+          daemonOptions: {
+            cliDataDir: resolveAntigravityCliDataDir(userHome),
+            ...(settings.binaryPath.trim() ? { binaryPath: settings.binaryPath.trim() } : {}),
+            defaultModel,
+            supportsNativeGoals,
+          },
         });
       }),
     });

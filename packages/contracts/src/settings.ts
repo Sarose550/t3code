@@ -1066,12 +1066,24 @@ export const AntigravitySettings = makeProviderSettingsSchema(
         providerSettingsForm: { placeholder: "Automatic", clearWhenEmpty: "persist" },
       }),
     ),
+    liveCliSync: Schema.Boolean.pipe(
+      Schema.withDecodingDefault(Effect.succeed(true)),
+      Schema.annotateKey({
+        title: "Live CLI sync",
+        description:
+          "Sync live conversations with the local Antigravity CLI daemon so terminal and T3 Code share threads in real time.",
+        providerSettingsForm: {
+          control: "switch",
+          visibleWhen: { field: "authMethod", values: ["oauth-personal"] },
+        },
+      }),
+    ),
     customModels: Schema.Array(CustomModelSetting).pipe(
       Schema.withDecodingDefault(Effect.succeed([])),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
   },
-  { order: ["authMethod", "apiKey", "gcpProject", "gcpLocation", "binaryPath"] },
+  { order: ["authMethod", "apiKey", "gcpProject", "gcpLocation", "binaryPath", "liveCliSync"] },
 );
 export type AntigravitySettings = typeof AntigravitySettings.Type;
 

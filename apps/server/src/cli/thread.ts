@@ -1588,6 +1588,18 @@ const makeSettlementCommand = (action: "settle" | "unsettle") =>
     ),
   );
 
+const threadAttachCommand = Command.make("attach", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+}).pipe(
+  Command.withDescription("Attach interactively to a live thread in your terminal."),
+  Command.withHandler((flags) =>
+    Effect.promise(() => import("./tui.ts")).pipe(
+      Effect.flatMap(({ runThreadAttach }) => runThreadAttach(flags)),
+    ),
+  ),
+);
+
 export const threadCommand = Command.make("thread").pipe(
   Command.withDescription("Start, message, and read threads on the running server."),
   Command.withSubcommands([
@@ -1595,6 +1607,7 @@ export const threadCommand = Command.make("thread").pipe(
     threadStartCommand,
     threadSendCommand,
     threadShowCommand,
+    threadAttachCommand,
     threadConfigureCommand,
     makeSettlementCommand("settle"),
     makeSettlementCommand("unsettle"),

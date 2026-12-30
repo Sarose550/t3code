@@ -357,7 +357,7 @@ const makeHarness = Effect.fn("makeAntigravityDriverHarness")(function* (
     instanceId,
     displayName: "Google test account",
     enabled: true,
-    config: { ...AntigravityDriver.defaultConfig(), ...options.config },
+    config: { ...AntigravityDriver.defaultConfig(), liveCliSync: false, ...options.config },
     environment: [
       { name: "PATH", value: instancePath },
       { name: "T3_ACP_ANTIGRAVITY", value: "1" },
